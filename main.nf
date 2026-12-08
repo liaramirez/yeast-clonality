@@ -10,7 +10,8 @@
  *   3. MAKE_REGIONS   keep contigs >= min_contig_len and split them into chunks
  *   4. JOINT_CALL     joint genotyping of all samples, one job per region chunk
  *   5. MERGE_CALLS    concatenate the per-chunk VCFs
- *   6. CLONALITY      pairwise discordance, opposite homozygotes, group splits
+ *   6. CLONALITY      pairwise discordance, opposite homozygotes (per site and per
+ *                     window), group splits
  */
 
 nextflow.enable.dsl = 2
@@ -43,6 +44,7 @@ def helpMessage() {
       --min_qual        Minimum SNP QUAL                                            [${params.min_qual}]
       --min_dp          Minimum per-sample depth for a genotype                     [${params.min_dp}]
       --max_dp_factor   Maximum depth as a multiple of the sample's median depth    [${params.max_dp_factor}]
+      --window_size     Window (bp) for counting opposite homozygotes per region    [${params.window_size}]
       --group           Comma-separated samples to test for sub-groups (e.g. a clone) [none]
       --outdir          Output directory                                            [${params.outdir}]
     """.stripIndent()
