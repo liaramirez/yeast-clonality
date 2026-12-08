@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "yeast-clonality: genotype-based clonality assessment for heterozygous yeasts sequenced with Oxford Nanopore"
+version: 0.2.0
+date-released: 2026-12-08
+repository-code: "https://github.com/liaramirez/yeast-clonality"
+authors:
+  - family-names: "Ramírez-Fernández"
+    given-names: "Lía"
+    orcid: "https://orcid.org/0000-0002-7686-1291"
+    affiliation: "Universidad Arturo Prat"

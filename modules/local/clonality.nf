@@ -14,6 +14,13 @@ process CLONALITY {
     def grp = params.group ? "--group '${params.group}'" : ""
     """
     clonality_metrics.py --genotypes ${gt} \\
-        --min-dp ${params.min_dp} --max-dp-factor ${params.max_dp_factor} ${grp}
+        --min-dp ${params.min_dp} --max-dp-factor ${params.max_dp_factor} \\
+        --window-size ${params.window_size} ${grp}
+    """
+
+    stub:
+    // runs the real script on the stub genotype table (needs only python3)
+    """
+    clonality_metrics.py --genotypes ${gt} --window-size ${params.window_size}
     """
 }
