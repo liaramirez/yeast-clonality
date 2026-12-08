@@ -80,7 +80,7 @@ Use the assembly of a sample with good coverage that is **not** unusually fragme
 
 ## Status
 
-Version 0.2.0. Tested on *Metschnikowia pulcherrima* (R10.4.1) and the diploid wine 3 subpopulation of *Brettanomyces bruxellensis* (R9.4.1, validated against Illumina genotypes). Genotypes are called under a diploid model; polyploid strains need a ploidy-aware caller. Planned: rDNA variant quantification, mitochondrial comparison, read simulation for benchmarking, containers. See `CHANGELOG.md`.
+Version 0.2.1. Tested on *Metschnikowia pulcherrima* (R10.4.1) and the diploid wine 3 subpopulation of *Brettanomyces bruxellensis* (R9.4.1, validated against Illumina genotypes). Genotypes are called under a diploid model; polyploid strains need a ploidy-aware caller. Planned: rDNA variant quantification, mitochondrial comparison, read simulation for benchmarking, containers. See `CHANGELOG.md`.
 
 ## Citation
 
