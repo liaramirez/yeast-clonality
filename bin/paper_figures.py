@@ -42,6 +42,9 @@ def skip(name, why):
 def save(fig, outdir, name):
     for ext in ("pdf", "png"):
         fig.savefig(os.path.join(outdir, f"{name}.{ext}"))
+    # TIFF 300 dpi, LZW-compressed, for journal submission (e.g. Fungal Ecology)
+    fig.savefig(os.path.join(outdir, f"{name}.tiff"), dpi=300,
+                pil_kwargs={"compression": "tiff_lzw"})
     plt.close(fig)
     print(f"[ok] {name}")
 
@@ -78,6 +81,12 @@ def fig1(a, outdir):
     names = sorted({x for k in d for x in k})
     lev = [n for n in SAMPLES if n in names]
     pub = [n for n in names if n not in lev]
+
+    def sim(x, y):
+        v = [d[k] for k in ((x, y), (y, x)) if k in d]
+        return np.mean(v) if v else np.nan
+    # public genomes ordered by mean ANI to the isolates (closest first, outliers last)
+    pub.sort(key=lambda p: -np.nanmean([sim(p, l) for l in lev] or [np.nan]))
     order = lev + pub
     n = len(order)
     M = np.full((n, n), np.nan)
@@ -95,7 +104,6 @@ def fig1(a, outdir):
     ax.set_xticklabels(order, rotation=90, fontsize=6); ax.set_yticklabels(order, fontsize=6)
     ax.axhline(len(lev) - .5, color="w", lw=1); ax.axvline(len(lev) - .5, color="w", lw=1)
     fig.colorbar(im, ax=ax, label="ANI (%)", shrink=.8)
-    ax.set_title("ANI among the six isolates and 20 public M. pulcherrima genomes")
     save(fig, outdir, "Fig1_ANI")
 
     pubpub = [M[i, j] for i in range(len(lev), n) for j in range(len(lev), n) if i < j and not np.isnan(M[i, j])]
@@ -172,7 +180,7 @@ def fig2(a, outdir):
         keys = sorted(set(raw) | set(nor), key=lambda k: -raw.get(k, 0))
         ax = axes[2]; x = np.arange(len(keys)); w = .4
         ax.bar(x - w / 2, [raw.get(k, 0) for k in keys], w, color=C_GREY, label="original reads")
-        ax.bar(x + w / 2, [nor.get(k, 0) for k in keys], w, color=C_CLONE, label="reads split to 2 kb")
+        ax.bar(x + w / 2, [nor.get(k, 0) for k in keys], w, color=C_CLONE, label="reads cut into 2-kb segments")
         ax.set_xticks(x); ax.set_xticklabels([k.replace("Lev_", "") for k in keys], rotation=90, fontsize=6)
         ax.set_ylabel("Sites supporting the pair"); ax.set_title("C  Read-length artefact", loc="left")
         ax.legend(frameon=False, fontsize=7)
@@ -217,6 +225,7 @@ def fig3(a, outdir):
 
     # optional: heterozygosity along the genome (needs ani/<s>.het.pos + ani/<s>.50kb.bed)
     if all(ok(f"ani/{s}.het.pos") and ok(f"ani/{s}.50kb.bed") for s in ("Lev_1", "Lev_6")):
+        open(os.path.join(outdir, "Fig3b_numbers.txt"), "w").close()
         fig, axes = plt.subplots(2, 1, figsize=(7.5, 3.8), sharex=False)
         W = 50000
         for ax, s in zip(axes, ("Lev_1", "Lev_6")):
@@ -229,6 +238,9 @@ def fig3(a, outdir):
             for c in sorted(L, key=lambda c: -L[c]):
                 dens += [cnt[(c, w)] / W * 1000 for w in range(L[c] // W)]
             ax.bar(range(len(dens)), dens, width=1, color=C_OTHER if s == "Lev_6" else C_CLONE)
+            with open(os.path.join(outdir, "Fig3b_numbers.txt"), "a") as out:
+                out.write(f"{s}: {len(dens)} windows, median {np.median(dens):.1f} het/kb, "
+                          f"<5 het/kb: {sum(d < 5 for d in dens)}, <1 het/kb: {sum(d < 1 for d in dens)}\n")
             ax.set_ylabel("het/kb"); ax.set_title(f"{s}: heterozygosity in 50-kb windows (contigs by size)", fontsize=8)
         axes[-1].set_xlabel("Window")
         fig.tight_layout()
@@ -277,7 +289,7 @@ def fig4(a, outdir, r):
     ss = [s for s in SAMPLES if s in r and r[s][0] is not None]
     ax.bar(range(len(ss)), [r[s][0] for s in ss], color=[C_OTHER if s == "Lev_6" else C_CLONE for s in ss])
     ax.set_xticks(range(len(ss))); ax.set_xticklabels([f"{s}\n{CULTIVAR[s]}" for s in ss], fontsize=7)
-    ax.set_ylabel("rDNA copies carrying ASV2 (%)"); ax.set_ylim(0, 100)
+    ax.set_ylabel("rDNA copies carrying ITS variant B (%)"); ax.set_ylim(0, 100)
     for i, s in enumerate(ss):
         ax.text(i, r[s][0] + 2, f"{r[s][0]:.1f}", ha="center", fontsize=7)
     save(fig, outdir, "Fig4_rDNA_ASV2")
@@ -314,10 +326,21 @@ def quast_table():
 
 def busco_from_logs():
     res = {}
-    for f in glob.glob("busco*.log") + glob.glob("busco_out/**/*.log", recursive=True) + glob.glob("busco_out/**/short_summary*.txt", recursive=True):
-        txt = open(f, errors="ignore").read()
-        for m in re.finditer(r"(Lev_\d)[^\n]*?\n?[^\n]*?C:(\d+\.\d+)%\[S:(\d+\.\d+)%,D:(\d+\.\d+)%\]", txt):
-            res[m.group(1)] = (m.group(2), m.group(4))
+    files = sorted(set(glob.glob("busco*.log") + glob.glob("busco*.out") + glob.glob("busco*.err")
+                       + glob.glob("busco_out/**/*.log", recursive=True)
+                       + glob.glob("busco_out/**/short_summary*.txt", recursive=True)))
+    for f in files:
+        cur = None
+        m0 = re.search(r"(Lev_\d)", f)
+        if m0:
+            cur = m0.group(1)
+        for line in open(f, errors="ignore"):
+            m = re.search(r"(Lev_\d)", line)
+            if m:
+                cur = m.group(1)
+            c = re.search(r"C:(\d+\.\d+)%\[S:(\d+\.\d+)%,D:(\d+\.\d+)%\]", line)
+            if c and cur:
+                res[cur] = (c.group(1), c.group(3))
     return res
 
 
@@ -333,7 +356,7 @@ def het_table():
 def table1(a, outdir, r):
     q = quast_table(); b = busco_from_logs(); het = het_table()
     cols = ["Isolate", "Cultivar", "Lineage", "Yield (Gb)", "Depth (x)", "Read N50 (kb)", "Assembly (Mb)", "GC (%)",
-            "Contig N50 (kb)", "L50", "BUSCO C (%)", "BUSCO D (%)", "Het SNPs/kb", "ASV2 (%)"]
+            "Contig N50 (kb)", "L50", "BUSCO C (%)", "BUSCO D (%)", "Het SNPs/kb", "ITS variant B (%)"]
     lines = ["\t".join(cols)]
     for s in SAMPLES:
         tot, n50 = seqkit_n50(BARCODE[s]) if not a.skip_reads else (None, None)
@@ -349,6 +372,10 @@ def table1(a, outdir, r):
         bc = b.get(s, ("", ""))
         hk = het.get(s, {})
         hv = next((v for k, v in hk.items() if "kb" in k), "")
+        try:
+            hv = f"{float(hv):.1f}"
+        except ValueError:
+            pass
         asv = f"{r[s][0]:.1f}" if s in r and r[s][0] is not None else ""
         lines.append("\t".join([s, CULTIVAR[s], "clone" if s in CLONE else "second lineage",
                                 f"{tot/1e9:.2f}" if tot else "", depth, f"{n50/1e3:.1f}" if n50 else "",
@@ -398,7 +425,7 @@ def main():
     fig4(a, a.outdir, r)
     with open(os.path.join(a.outdir, "rDNA_numbers.txt"), "w") as out:
         for s, (pct, depth) in r.items():
-            out.write(f"{s}\tASV2 {pct:.1f}%\tmean reads per diagnostic site {depth:.0f}\n")
+            out.write(f"{s}\tvariant B {pct:.1f}%\tmean reads per diagnostic site {depth:.0f}\n")
     table1(a, a.outdir, r)
     mito_table(a.outdir)
     print(f"\nListo. Revisa la carpeta {a.outdir}/")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (2026-12-08)
+
+- Same code as 0.2.0; release created to archive the software on Zenodo.
+
 ## 0.2.0 (2026-12)
 
 - `genotypes.tsv` now starts with `CHROM` and `POS` columns.
