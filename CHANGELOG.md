@@ -2,7 +2,7 @@
 
 ## 0.2.1 (2026-12-08)
 
-- Same code as 0.2.0; release created to archive the software on Zenodo.
+- Pipeline code unchanged from 0.2.0. `bin/paper_figures.py` (helper for the M. pulcherrima figures, not part of the workflow) gained TIFF export, revised labels and more robust BUSCO parsing. Release created to archive the software on Zenodo.
 
 ## 0.2.0 (2026-12)
 
